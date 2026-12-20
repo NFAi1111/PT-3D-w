@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Physio 3D World</title>
+<style>
+:root{--ink:#24364b;--mint:#dff7ee;--blue:#e7f3ff}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,'Noto Sans Thai',sans-serif;background:linear-gradient(135deg,#e9f7ff,#f5efff);color:var(--ink)}
+header{padding:16px 20px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:clamp(20px,3vw,30px);margin:0}.sub{opacity:.72;font-size:13px}
+main{max-width:1200px;margin:auto;padding:0 16px 24px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+button{border:0;border-radius:14px;padding:10px 14px;background:white;color:var(--ink);font-weight:700;box-shadow:0 3px 12px #304a6618;cursor:pointer}
+button.active{background:#227d70;color:white}button:hover{transform:translateY(-1px)}
+.stage{position:relative;border-radius:24px;overflow:hidden;background:#d9f0ff;box-shadow:0 14px 40px #344c6725;min-height:520px}
+canvas{display:block;width:100%;height:min(70vh,680px);min-height:520px}
+.caption{position:absolute;left:18px;top:16px;padding:10px 14px;background:#ffffffd9;border-radius:14px;backdrop-filter:blur(8px)}
+.caption b{display:block}.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.hint{font-size:13px;opacity:.72}.pill{background:#fff;padding:8px 12px;border-radius:99px}
+@media(max-width:600px){.stage,canvas{min-height:430px}canvas{height:58vh}}
+</style>
+</head>
+<body>
+<header><div><h1>🌿 Physio 3D World</h1><div class="sub">โลกกายภาพบำบัด 3 มิติ • ตัวละครเคลื่อนไหวได้ • เปลี่ยนฉากได้</div></div><div class="pill">Male & Female PT Mascots</div></header>
+<main>
+ <div class="toolbar" id="sceneButtons">
+  <button class="active" data-scene="reception">🏥 ห้องต้อนรับ</button>
+  <button data-scene="gait">🚶 ห้องฝึกเดิน</button>
+  <button data-scene="treatment">🛏️ ห้องรักษา</button>
+  <button data-scene="exercise">🏋️ ห้องออกกำลังกาย</button>
+  <button data-scene="balance">⚖️ ห้องฝึกทรงตัว</button>
+  <button data-scene="pediatric">🧸 ห้องกายภาพเด็ก</button>
+ </div>
+ <section class="stage"><div class="caption"><b id="sceneTitle">ห้องต้อนรับ</b><span id="sceneDesc">ยินดีต้อนรับสู่คลินิกกายภาพบำบัด</span></div><canvas id="view"></canvas></section>
+ <div class="controls">
+  <button id="wave" class="active">👋 โบกมือ</button><button id="dance">✨ ท่าทักทาย</button><button id="pause">⏸ หยุด / เล่น</button>
+  <span class="hint">ลากเมาส์เพื่อหมุน • ล้อเมาส์เพื่อซูม • ใช้ได้ทั้งมือถือและคอมพิวเตอร์</span>
+ </div>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+const canvas=document.querySelector('#view');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#dff2ff');scene.fog=new THREE.Fog('#dff2ff',12,25);
+const camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(0,4.2,9.5);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1.4,0);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8ba3ad,2));
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(-4,8,6);key.castShadow=true;scene.add(key);
+const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const mats={floor:mat('#e8dfd2'),wall:mat('#d9eff8'),coat:mat('#f8fbff'),shirt:mat('#4d9acb'),pants:mat('#30394b'),skin:mat('#f4c6a7'),hair:mat('#573923'),hairF:mat('#875332'),shoe:mat('#ffffff'),green:mat('#29986d'),dark:mat('#433b3a'),pink:mat('#ffb6c7'),blue:mat('#65bce8'),yellow:mat('#ffd66b'),wood:mat('#c99762')};
+function mesh(parent,g,m,p){let o=new THREE.Mesh(g,m);o.position.set(...p);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function box(parent,p,s,m){return mesh(parent,new THREE.BoxGeometry(...s),m,p)}
+function sphere(parent,p,s,m){let o=mesh(parent,new THREE.SphereGeometry(1,24,16),m,p);o.scale.set(...s);return o}
+function cyl(parent,a,b,r,m){let v=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));let o=mesh(parent,new THREE.CylinderGeometry(r,r,v.length(),16),m,[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());return o}
+const floor=box(scene,[0,-.13,0],[14,.25,12],mats.floor);
+let walls=[];walls.push(box(scene,[0,2.6,-5.9],[14,5.2,.2],mats.wall));walls.push(box(scene,[-6.9,2.6,0],[.2,5.2,12],mats.wall));walls.push(box(scene,[6.9,2.6,0],[.2,5.2,12],mats.wall));
+function makeCharacter(x,female){
+ const root=new THREE.Group();root.position.x=x;scene.add(root);
+ const body=new THREE.Group();root.add(body);
+ sphere(body,[0,1.48,0],[.36,.48,.25],mats.coat);sphere(body,[0,1.5,-.015],[.23,.4,.22],mats.shirt);
+ sphere(body,[0,2.18,0],[.43,.45,.38],mats.skin);sphere(body,[0,2.48,.02],[.45,.27,.39],female?mats.hairF:mats.hair);
+ if(female){sphere(body,[.35,2.4,.12],[.2,.3,.2],mats.hairF);sphere(body,[.37,2.65,.12],[.09,.08,.09],mats.pink)}
+ for(let s of [-1,1]){sphere(body,[s*.16,2.22,.34],[.055,.075,.035],mats.dark);sphere(body,[s*.24,2.08,.34],[.07,.025,.025],mats.pink)}
+ sphere(body,[0,2.02,.36],[.09,.035,.025],mat('#b94d56'));
+ sphere(body,[.2,1.65,.22],[.07,.08,.025],mats.green);
+ const legs=[],arms=[];
+ for(let s of [-1,1]){
+  const leg=new THREE.Group();leg.position.set(s*.16,1.12,0);root.add(leg);cyl(leg,[0,0,0],[0,-.72,0],.105,mats.pants);sphere(leg,[0,-.91,.12],[.16,.11,.27],mats.shoe);legs.push(leg);
+  const arm=new THREE.Group();arm.position.set(s*.29,1.72,0);root.add(arm);cyl(arm,[0,0,0],[s*.18,-.38,.02],.095,mats.coat);sphere(arm,[s*.18,-.42,.03],[.11,.11,.11],mats.skin);arms.push(arm);
+ }
+ return {root,body,arms,legs,phase:Math.random()*3};
+}
+const male=makeCharacter(-.72,false),female=makeCharacter(.72,true);
+function prop(name,x,z,color){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);return g}
+function clearProps(){for(let o of [...scene.children])if(o.userData.prop){scene.remove(o)}}
+function addProp(g){g.userData.prop=true}
+function table(x,z){let g=prop('bed',x,z);box(g,[0,.8,0],[2.1,.18,.9],mats.blue);for(let a of [-.8,.8])for(let b of [-.3,.3])cyl(g,[a,.05,b],[a,.72,b],.045,mats.dark);addProp(g)}
+function bars(){let g=prop('parallel bars',0,-1.6);for(let x of [-1.5,1.5]){for(let z of [-1,1])cyl(g,[x,.05,z],[x,1.1,z],.05,mats.dark);cyl(g,[x,1.1,-1],[x,1.1,1],.045,mats.blue)}addProp(g)}
+function ball(x,z,c){let g=prop('ball',x,z);sphere(g,[0,.55,0],[.55,.55,.55],mat(c));addProp(g)}
+function steps(){let g=prop('steps',0,-2);for(let i=0;i<4;i++)box(g,[-1+i*.65,.16+i*.16,0],[.62,.32+i*.32,1],mats.wood);addProp(g)}
+function room(type){
+ clearProps();let title='',desc='';
+ // keep character and architecture; decorate scene by room
+ if(type==='reception'){title='ห้องต้อนรับ';desc='ยินดีต้อนรับสู่คลินิกกายภาพบำบัด';table(3,-1);ball(-3,-1,'#69c5ec');}
+ if(type==='gait'){title='ห้องฝึกเดิน';desc='ฝึกเดินอย่างมั่นใจและปลอดภัย';bars();steps();for(let i=0;i<4;i++){let g=prop('cone',-3+i*1.1,-2.5);mesh(g,new THREE.ConeGeometry(.18,.5,16),mats.yellow,[0,.25,0]);addProp(g)}}
+ if(type==='treatment'){title='ห้องรักษา';desc='พื้นที่สำหรับการตรวจประเมินและรักษา';table(0,-1);ball(2,-2,'#ff9eae');}
+ if(type==='exercise'){title='ห้องออกกำลังกาย';desc='เสริมสร้างกำลังกล้ามเนื้อและความทนทาน';ball(-2,-1,'#69c5ec');ball(2,-1,'#ff9eae');for(let i=0;i<3;i++){let g=prop('weight',-3+i*1.1,-2);cyl(g,[-.3,.5,0],[.3,.5,0],.09,mats.dark);addProp(g)}}
+ if(type==='balance'){title='ห้องฝึกทรงตัว';desc='ฝึกการทรงตัวและการควบคุมร่างกาย';let g=prop('balance pad',0,-1.7);box(g,[0,.18,0],[2,.35,1.1],mats.pink);addProp(g);ball(2,-2,'#69c5ec');}
+ if(type==='pediatric'){title='ห้องกายภาพเด็ก';desc='บรรยากาศสดใสสำหรับการฟื้นฟูในเด็ก';ball(-2,-1,'#69c5ec');ball(2,-1,'#ff9eae');for(let i=0;i<3;i++){let g=prop('toy',-2+i*2,-2.5);mesh(g,new THREE.TorusGeometry(.3,.08,10,24),[mats.pink,mats.yellow,mats.blue][i],[0,.5,0]);addProp(g)}}
+ document.querySelector('#sceneTitle').textContent=title;document.querySelector('#sceneDesc').textContent=desc;
+}
+room('reception');
+document.querySelectorAll('[data-scene]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-scene]').forEach(x=>x.classList.remove('active'));b.classList.add('active');room(b.dataset.scene)}));
+let mode='wave',paused=false;
+document.querySelector('#wave').onclick=()=>mode='wave';document.querySelector('#dance').onclick=()=>mode='dance';document.querySelector('#pause').onclick=()=>paused=!paused;
+const clock=new THREE.Clock();
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+window.addEventListener('resize',resize);resize();
+function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();if(!paused){for(let c of [male,female]){c.root.position.y=.06*Math.sin(t*2+c.phase);c.body.rotation.z=.025*Math.sin(t*2+c.phase);c.arms[0].rotation.z=(mode==='dance'?.55:.12)*Math.sin(t*3+c.phase);c.arms[1].rotation.z=mode==='wave'?-.5+.25*Math.sin(t*5+c.phase):.12*Math.sin(t*3+c.phase);c.legs[0].rotation.x=.06*Math.sin(t*2+c.phase);c.legs[1].rotation.x=-.06*Math.sin(t*2+c.phase)}}controls.update();renderer.render(scene,camera)}
+animate();
+</script>
+</body></html>
